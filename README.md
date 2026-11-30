@@ -2,7 +2,7 @@
 
 A terminal UI for browsing, searching and editing [FSNotes](https://fsnot.es) notes, with editing in Neovim.
 
-![fsn showing a note list and a rendered Markdown preview](docs/screenshot.png)
+![fsn demo: browsing notes, full-text search, editing in Neovim, folders panel](docs/demo.gif)
 
 FSNotes keeps notes as plain files, so fsn works on the storage folder directly. FSNotes picks up any change made from fsn.
 
@@ -74,3 +74,11 @@ The FSNotes storage folder is found automatically. fsn checks the iCloud locatio
 ## How search works
 
 All notes are read into memory at startup. With about 950 notes (0.8 MB), startup takes about 80 ms and each keystroke filters in under 1 ms. FSNotes' own cache only stores a short preview of each note, so fsn doesn't use it.
+
+## Demo recording
+
+`docs/demo.gif` is recorded with [vhs](https://github.com/charmbracelet/vhs) from `docs/demo.tape`, using the sample notes in `docs/demo/`:
+
+```sh
+go build -o fsn . && vhs docs/demo.tape
+```
