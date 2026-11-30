@@ -396,6 +396,18 @@ func (m model) openEditor(n note) tea.Cmd {
 	return tea.ExecProcess(c, func(err error) tea.Msg { return editorDoneMsg{path: n.path, err: err} })
 }
 
+// openViewer shows the note full-screen in mdd (mddog); quitting returns here.
+func (m model) openViewer(n note) tea.Cmd {
+	if _, err := exec.LookPath("mdd"); err != nil {
+		return func() tea.Msg {
+			return editorDoneMsg{path: n.path, err: errors.New("mdd not found: brew install qu8n/tap/mddog")}
+		}
+	}
+	c := exec.Command("mdd", n.edit)
+	c.Dir = filepath.Dir(n.edit)
+	return tea.ExecProcess(c, func(err error) tea.Msg { return editorDoneMsg{path: n.path, err: err} })
+}
+
 func (m *model) targetDir() string {
 	f := m.currentFolder()
 	if f == allFolders || f == rootFolder || f == trashDir || strings.HasPrefix(f, trashDir+"/") {
@@ -422,10 +434,7 @@ func (m *model) sizes() {
 	if !m.showFolders {
 		rest = m.w
 	}
-	nw := rest*45/100 - 2
-	if nw < 10 {
-		nw = 10
-	}
+	nw := min(max(rest*30/100-2, 24), 60)
 	m.folders.SetSize(fw, ih)
 	m.notes.SetSize(nw, ih)
 }
@@ -538,6 +547,11 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "esc":
 		if m.notes.FilterState() == list.FilterApplied || m.folders.FilterState() == list.FilterApplied {
 			return nil, false // let list clear its filter
+		}
+		return nil, true
+	case "v":
+		if n, ok := m.currentNote(); ok {
+			return m.openViewer(n), true
 		}
 		return nil, true
 	case "R", "ctrl+r":
@@ -689,7 +703,7 @@ func (m model) View() string {
 			if m.showTrash {
 				trash = "on"
 			}
-			bottom = fmt.Sprintf("enter edit · n new · r rename · d delete · / search · f folders · tab pane · t trash(%s) · R rescan · q quit", trash)
+			bottom = fmt.Sprintf("enter edit · v view · n new · r rename · d delete · / search · f folders · tab pane · t trash(%s) · R rescan · q quit", trash)
 		}
 		bottom = statusStyle.Render(bottom)
 	}
