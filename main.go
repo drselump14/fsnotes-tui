@@ -217,6 +217,7 @@ type model struct {
 	w, h        int
 	prevPath    string
 	prevText    string
+	pendingSel  string // note to select once the list finishes re-filtering
 	md          *glamour.TermRenderer
 	mdWidth     int
 }
@@ -327,14 +328,25 @@ func (m *model) applyFilter(selectPath string) tea.Cmd {
 	}
 	cmd := m.notes.SetItems(items)
 	if selectPath != "" {
-		for i, it := range m.notes.Items() {
-			if it.(note).path == selectPath {
-				m.notes.Select(i)
-				break
-			}
+		if m.notes.FilterState() == list.Unfiltered {
+			m.selectVisible(selectPath)
+		} else {
+			// filtered results arrive later via FilterMatchesMsg
+			m.pendingSel = selectPath
 		}
 	}
 	return cmd
+}
+
+// selectVisible moves the cursor to the note at path. Select takes an index
+// into the visible (possibly filtered) items.
+func (m *model) selectVisible(path string) {
+	for i, it := range m.notes.VisibleItems() {
+		if it.(note).path == path {
+			m.notes.Select(i)
+			return
+		}
+	}
 }
 
 func (m *model) refreshPreview() {
@@ -479,9 +491,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, m.applyFilter(""))
 			}
 		} else {
+			cur, _ := m.currentNote()
+			wasFiltered := m.notes.FilterState() != list.Unfiltered
 			var cmd tea.Cmd
 			m.notes, cmd = m.notes.Update(msg)
 			cmds = append(cmds, cmd)
+			if wasFiltered && m.notes.FilterState() == list.Unfiltered && cur.path != "" {
+				m.selectVisible(cur.path) // keep the same note when the search is cleared
+			}
 		}
 		m.refreshPreview()
 		return m, tea.Batch(cmds...)
@@ -489,6 +506,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.notes, cmd = m.notes.Update(msg)
 	cmds = append(cmds, cmd)
+	if _, ok := msg.(list.FilterMatchesMsg); ok && m.pendingSel != "" {
+		// the list re-filtered after SetItems; now the note can be selected
+		m.selectVisible(m.pendingSel)
+		m.pendingSel = ""
+	}
 	m.refreshPreview()
 	return m, tea.Batch(cmds...)
 }
